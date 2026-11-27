@@ -1,0 +1,77 @@
+# Virtual environments & local config
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.env
+.env.*
+!.env.example
+
+# Python bytecode, caches & test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Python build & packaging artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+
+# Runtime data, jobs, COLMAP DBs, checkpoints & 3D outputs
+data/
+logs/
+*.log
+runs/
+tb/
+events.out.tfevents.*
+*.pt
+*.pth
+*.ckpt
+*.ply
+*.splat
+*.db
+*.db-shm
+*.db-wal
+
+# Upstream fetched assets (populated by scripts/fetch_upstream.py / setup.ps1)
+vendor/gsplat_trainer/
+web/vendor/gsplat.min.js
+
+# Temporary & backup files
+*.tmp
+*.temp
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+
+# OS artifacts
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Editor & IDE directories
+.vscode/
+.idea/
+.vs/
+*.code-workspace

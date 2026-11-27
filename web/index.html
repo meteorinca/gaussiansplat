@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GaussianSplat Local</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span class="brand-title">GaussianSplat Local</span>
+    </div>
+    <div class="topbar-right">
+      <button id="sys-badge" class="sys-badge loading" type="button" title="Click to inspect environment health">
+        <span class="status-dot"></span>
+        <span id="sys-badge-text">Probing GPU...</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="sys-drawer" class="sys-drawer hidden">
+    <div class="sys-drawer-inner">
+      <div class="sys-drawer-header">
+        <strong>Local Environment Health</strong>
+        <button id="sys-drawer-close" class="icon-btn" type="button">&times;</button>
+      </div>
+      <div id="sys-checks" class="sys-checks"></div>
+      <div id="sys-warnings" class="sys-warnings"></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="card upload-card">
+        <h2 class="card-title">New Splat</h2>
+        <form id="upload-form">
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <input
+              id="file-input"
+              type="file"
+              multiple
+              accept="video/*,image/*,.mp4,.mov,.m4v,.avi,.mkv,.webm,.jpg,.jpeg,.png,.webp"
+              hidden
+            />
+            <div class="dropzone-icon">&#8679;</div>
+            <div class="dropzone-label">Drop video or photos here</div>
+            <div class="dropzone-sub">1 video (.mp4, .mov) or 2+ overlapping images</div>
+            <div id="file-summary" class="file-summary hidden"></div>
+          </div>
+
+          <label class="field">
+            <span>Scene Name</span>
+            <input id="job-name" type="text" placeholder="e.g. desk_plant (optional)" maxlength="64" />
+          </label>
+
+          <div class="field">
+            <span>Quality Preset</span>
+            <div class="pill-group" id="preset-group">
+              <button type="button" class="pill" data-preset="fast">
+                <strong>Fast</strong>
+                <small>7k steps</small>
+              </button>
+              <button type="button" class="pill active" data-preset="balanced">
+                <strong>Balanced</strong>
+                <small>15k steps</small>
+              </button>
+              <button type="button" class="pill" data-preset="high">
+                <strong>High</strong>
+                <small>30k steps</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="field row-between">
+            <span>Densification Strategy</span>
+            <div class="seg-group" id="strategy-group">
+              <button type="button" class="seg active" data-strategy="default">default</button>
+              <button type="button" class="seg" data-strategy="mcmc">mcmc</button>
+            </div>
+          </div>
+
+          <div id="upload-error" class="inline-error hidden"></div>
+
+          <button id="submit-btn" class="primary-btn" type="submit" disabled>
+            Generate Splat
+          </button>
+        </form>
+      </section>
+
+      <section class="card jobs-card">
+        <div class="card-header-row">
+          <h2 class="card-title">Jobs</h2>
+          <span id="jobs-count" class="muted">0</span>
+        </div>
+        <div id="jobs-list" class="jobs-list">
+          <div class="empty-list">No jobs yet. Upload a video or photo set to begin.</div>
+        </div>
+      </section>
+    </aside>
+
+    <main class="main-panel">
+      <!-- Empty Welcome State -->
+      <section id="view-empty" class="panel-state empty-state">
+        <div class="empty-hero">
+          <h1>Local 3D Gaussian Splatting</h1>
+          <p class="muted">
+            Upload a short 360&deg; video or overlapping photo set on the left to reconstruct and
+            explore an interactive 3D splat locally on your NVIDIA GPU.
+          </p>
+          <div class="tips-grid">
+            <div class="tip">
+              <strong>1. Capture Smoothly</strong>
+              <span>Move slowly around your subject with steady lighting and minimal motion blur.</span>
+            </div>
+            <div class="tip">
+              <strong>2. 60&ndash;150 Views</strong>
+              <span>Aim for overlapping angles from multiple heights for clean SfM poses.</span>
+            </div>
+            <div class="tip">
+              <strong>3. Local &amp; Private</strong>
+              <span>All frames, COLMAP poses, and <code>.ply</code>/<code>.splat</code> exports stay on disk.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active / Failed / Cancelled Monitor State -->
+      <section id="view-monitor" class="panel-state monitor-state hidden">
+        <div class="monitor-header">
+          <div>
+            <div class="monitor-title-row">
+              <h1 id="mon-title">Job Name</h1>
+              <span id="mon-status-badge" class="badge">queued</span>
+            </div>
+            <div id="mon-subtitle" class="muted"></div>
+          </div>
+          <div class="monitor-actions">
+            <button id="mon-cancel-btn" class="danger-btn hidden" type="button">Cancel Job</button>
+            <button id="mon-delete-btn" class="ghost-btn" type="button">Delete</button>
+          </div>
+        </div>
+
+        <div class="stepper" id="stepper">
+          <div class="step" data-stage="extract_frames">
+            <div class="step-num">1</div>
+            <div class="step-label">Extract Frames</div>
+          </div>
+          <div class="step" data-stage="sfm_colmap">
+            <div class="step-num">2</div>
+            <div class="step-label">SfM Poses</div>
+          </div>
+          <div class="step" data-stage="train_3dgs">
+            <div class="step-num">3</div>
+            <div class="step-label">3DGS Training</div>
+          </div>
+          <div class="step" data-stage="export_splat">
+            <div class="step-num">4</div>
+            <div class="step-label">Export Splat</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div id="mon-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="mon-progress-pct" class="progress-pct">0%</span>
+        </div>
+
+        <div id="mon-error-box" class="error-banner hidden"></div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="metric-label">Training Step</span>
+            <strong id="m-step" class="metric-val">&mdash;</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Loss</span>
+            <strong id="m-loss" class="metric-val">&mdash;</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Gaussians</span>
+            <strong id="m-gs" class="metric-val">&mdash;</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">VRAM</span>
+            <strong id="m-vram" class="metric-val">&mdash;</strong>
+          </div>
+        </div>
+
+        <details class="logs-panel" open>
+          <summary>Live Pipeline Logs</summary>
+          <pre id="mon-logs" class="logs-pre"></pre>
+        </details>
+      </section>
+
+      <!-- Completed 3D Viewer State -->
+      <section id="view-viewer" class="panel-state viewer-state hidden">
+        <canvas id="splat-canvas"></canvas>
+        <div id="viewer-loading" class="viewer-overlay hidden">
+          <div class="spinner"></div>
+          <span id="viewer-loading-text">Loading 3D Splat...</span>
+        </div>
+        <div class="viewer-hud-top">
+          <div class="viewer-title-block">
+            <strong id="viewer-job-name">Scene</strong>
+            <span id="viewer-job-meta" class="muted"></span>
+          </div>
+        </div>
+        <div class="viewer-toolbar">
+          <button id="btn-reset-view" class="tool-btn" type="button">Reset View</button>
+          <a id="btn-dl-splat" class="tool-btn" href="#" download>Download .splat</a>
+          <a id="btn-dl-ply" class="tool-btn" href="#" download>Download .ply</a>
+          <button id="btn-toggle-logs" class="tool-btn" type="button">Logs</button>
+        </div>
+        <div id="viewer-logs-modal" class="logs-modal hidden">
+          <div class="logs-modal-header">
+            <strong>Job Logs</strong>
+            <button id="viewer-logs-close" class="icon-btn" type="button">&times;</button>
+          </div>
+          <pre id="viewer-logs-pre" class="logs-pre"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

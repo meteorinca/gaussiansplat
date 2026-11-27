@@ -1,0 +1,29 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Mm]emoryCaptures/
+.vs/
+.gradle/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DS_Store
+Thumbs.db
+
+# Native plugin build outputs (built by RoomScanSetupWizard)
+Runtime/Plugins/
+
+# Unity ignores folders ending in ~ but we want them in git (PC-side tools)
+!Tools~/
